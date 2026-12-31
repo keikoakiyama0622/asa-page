@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>ログイン</title>
+<style>:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;font:16px/1.7 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:light-dark(#fff,#141413);color:light-dark(#111,#f3f2ee)}main{max-width:400px;margin:0 auto;padding:48px 20px}h1{font-size:24px;margin:0 0 20px}label{display:block;font-size:15px;font-weight:700;margin:16px 0 4px}input{width:100%;font:inherit;padding:10px 12px;min-height:44px;border:1px solid #8b8880;border-radius:6px;background:transparent;color:inherit}button{font:inherit;min-height:44px;cursor:pointer}.go{width:100%;margin-top:24px;border:0;border-radius:6px;background:#ffe600;color:#111;font-weight:700}.go:disabled{opacity:.5}.sw{margin-top:16px;background:none;border:0;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px}#m{min-height:28px;margin:16px 0 0}small{font-size:14px;opacity:.75}:focus-visible{outline:3px solid #257de0;outline-offset:2px}</style></head>
+<body><main id="lg" hidden><h1 id="h">ログイン</h1><form id="f"><div id="cw" hidden><label for="c">招待コード</label><input id="c" autocomplete="off" autocapitalize="off" spellcheck="false"></div><label for="e">メールアドレス</label><input id="e" type="email" autocomplete="username" required><label for="p">パスワード</label><input id="p" type="password" autocomplete="current-password" required><small id="ph" hidden>10文字以上。ほかで使っていないもの</small><button class="go" id="b">ログイン</button></form><p id="m" role="status"></p><button class="sw" id="s" type="button">招待コードを持っている人はこちら</button></main><main id="ld"><p id="lt">読み込んでいます…</p></main>
+<script>
+(()=>{const U="https://gfopamkhiwbwfnikmghx.supabase.co",K="sb_publishable_e64g7McbInSS5CfMDvWPcA_Xvf-BoSU",S="asa-login",$=i=>document.getElementById(i);
+let s=null,rf=null;try{s=JSON.parse(localStorage.getItem(S))}catch{}
+const keep=x=>{s=x&&{a:x.access_token,r:x.refresh_token,t:Date.now()+(x.expires_in-60)*1e3,u:x.user.id};try{s?localStorage.setItem(S,JSON.stringify(s)):localStorage.removeItem(S)}catch{}};
+const auth=async(g,b)=>{const r=await fetch(`${U}/auth/v1/token?grant_type=${g}`,{method:"POST",headers:{apikey:K,"content-type":"application/json"},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error("auth"),{status:r.status});keep(j)};
+const tok=async()=>{if(!s)throw Object.assign(Error("auth"),{status:401});if(Date.now()>s.t)await(rf??=auth("refresh_token",{refresh_token:s.r}).finally(()=>rf=null));return s.a};
+const api=async(p,o={})=>{const r=await fetch(U+p,{...o,cache:"no-store",headers:{apikey:K,authorization:"Bearer "+await tok(),"content-type":"application/json",...o.headers}});if(!r.ok)throw Object.assign(Error("api"),{status:r.status,code:r.status===401||r.status===403?"revoked":"unavailable"});return r};
+const file=async p=>new Response((await api("/storage/v1/object/authenticated/asa/"+p+".gz")).body.pipeThrough(new DecompressionStream("gzip")));
+const rpc=(n,b)=>api("/rest/v1/rpc/"+n,{method:"POST",body:JSON.stringify(b||{})});
+const bye=async()=>{try{await api("/auth/v1/logout",{method:"POST"})}catch{}keep(null);location.replace(location.pathname)};
+const open_=async()=>{const h=await(await file("page.html")).text(),uid=s.u;
+const db={collection:c=>({doc:d=>{const f=v=>rpc("put_marks",{p_doc:d,p_r:v.r});return{set:f,update:f}},onSnapshot:(ok,no)=>{api("/rest/v1/marks?select=doc,r").then(r=>r.json()).then(L=>ok({docs:L.map(x=>({id:x.doc,data:()=>({r:x.r})})),metadata:{fromCache:false}})).catch(no)}})};
+const A={file,counts:()=>rpc("mark_counts").then(r=>r.json()),bye};Object.defineProperty(window,"asa",{value:A,configurable:true});
+window.claude={use:async n=>n==="db"?db:n==="user"?{id:async()=>uid,can:async()=>true,canEdit:async()=>true}:null};
+document.open();document.write(h);document.close()};
+let nw=location.hash==="#join";const paint=()=>{$("ld").hidden=true;$("lg").hidden=false;$("cw").hidden=$("ph").hidden=!nw;$("c").required=nw;$("h").textContent=nw?"はじめての登録":"ログイン";$("b").textContent=nw?"登録する":"ログイン";$("p").autocomplete=nw?"new-password":"current-password";$("s").textContent=nw?"登録ずみの人はこちら":"招待コードを持っている人はこちら";$("m").textContent=""};
+$("s").onclick=()=>{nw=!nw;paint()};
+const T={code:"招待コードが違うか、期限が切れています。",email:"メールアドレスの形を確かめてください。",password:"パスワードは10文字以上、72文字までにしてください。",exists:"このメールアドレスは、もう登録されています。",fail:"登録できませんでした。少し待って、もう一度お試しください。"};
+const start=async()=>{try{await open_()}catch(x){if([400,401,403,404].includes(x.status)){const had=!!s;keep(null);paint();if(had)$("m").textContent=x.status===401?"もう一度ログインしてください。":"見る権限がないか、招待が外れています。"}else{$("lg").hidden=true;$("ld").hidden=false;$("lt").textContent="読み込めませんでした。通信を確かめて、開き直してください。"}}};
+$("f").onsubmit=async v=>{v.preventDefault();const b=$("b");b.disabled=true;$("m").textContent="確かめています…";try{const email=$("e").value.trim(),password=$("p").value;
+if(nw){const r=await fetch(U+"/functions/v1/join",{method:"POST",headers:{apikey:K,"content-type":"application/json"},body:JSON.stringify({code:$("c").value.trim(),email,password})});if(!r.ok){$("m").textContent=T[(await r.json().catch(()=>({}))).m]||T.fail;return}}
+await auth("password",{email,password});history.replaceState(null,"",location.pathname);await start()}catch(x){$("m").textContent=x.status===400?"メールアドレスかパスワードが違います。":"つながりませんでした。少し待って、もう一度お試しください。"}finally{b.disabled=false}};
+s?start():paint()})();
+</script></body></html>
